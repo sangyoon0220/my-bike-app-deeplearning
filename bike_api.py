@@ -58,7 +58,7 @@ def _get(url: str, timeout: float) -> dict:
     return data["rentBikeStatus"]
 
 
-def fetch_stations(key: str = SAMPLE_KEY, timeout: float = 10.0) -> pd.DataFrame:
+def fetch_stations(key: str = SAMPLE_KEY, timeout: float = 30.0) -> pd.DataFrame:
     """대여소 전체(sample 키면 5곳)를 받아 DataFrame으로 돌려준다."""
     key = (key or SAMPLE_KEY).strip()
     rows: list[dict] = []

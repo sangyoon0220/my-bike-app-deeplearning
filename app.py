@@ -10,6 +10,8 @@
 
 import base64
 import os
+import re
+from urllib.parse import quote
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -42,6 +44,21 @@ def image_tag(path: Path, css_class: str) -> str:
         return ""
     data = base64.b64encode(path.read_bytes()).decode()
     return f'<img class="{css_class}" src="data:image/png;base64,{data}">'
+
+
+def naver_map_url(station: str) -> str:
+    """대여소 이름으로 네이버 지도 검색 주소를 만든다. 앞의 번호("104. ")는 뺀다."""
+    name = re.sub(r"^\d+\.\s*", "", station).strip()
+    return "https://map.naver.com/p/search/" + quote(name)
+
+
+def bike_status(count: int) -> tuple[str, str, str]:
+    """남은 자전거 수에 따라 (말, 이모지, 색 이름)을 돌려준다."""
+    if count == 0:
+        return "지금은 없어요", "😢", "none"
+    if count <= 3:
+        return "얼마 안 남았어요", "😮", "few"
+    return "넉넉해요", "😆", "many"
 
 
 STYLE = f"""
@@ -122,6 +139,31 @@ div[data-testid="stTextInput"] label p {{ font-family: 'NanumSquareRound', sans-
 }}
 .stTabs [aria-selected="true"] {{ background: {MINT}; color: {NAVY}; }}
 div[data-testid="stExpander"] {{ border: 2px solid {NAVY}; border-radius: 16px; background: white; }}
+
+/* ---------- 대여소 안내 카드 ---------- */
+.pick {{
+    display: flex; align-items: center; gap: 18px; background: white;
+    border: 2.5px solid {NAVY}; border-radius: 22px; padding: 18px 22px;
+    box-shadow: 4px 4px 0 {NAVY}; margin: 4px 0 12px 0;
+}}
+.pick .emoji {{ font-size: 2.8rem; line-height: 1; }}
+.pick .name {{ font-family: 'NanumSquareRound', sans-serif; font-weight: 800; font-size: 1.25rem; color: {NAVY}; }}
+.pick .count {{ font-family: 'NanumSquareRound', sans-serif; font-weight: 800; font-size: 1.05rem; margin-top: 4px; }}
+.pick .count b {{ font-size: 1.6rem; }}
+.pick .sub {{ color: #6B7896; font-size: 0.88rem; margin-top: 2px; }}
+.pick.many {{ background: #E9FAF2; }} .pick.many .count b {{ color: #1E9E6A; }}
+.pick.few  {{ background: #FFF8E6; }} .pick.few  .count b {{ color: #D98E00; }}
+.pick.none {{ background: #FFF0F2; }} .pick.none .count b {{ color: #E0566B; }}
+div[data-testid="stLinkButton"] a {{
+    border-radius: 14px; border: 2.5px solid {NAVY}; background: {MINT}; color: {NAVY} !important;
+    font-family: 'NanumSquareRound', sans-serif; font-weight: 800; box-shadow: 3px 3px 0 {NAVY};
+}}
+div[data-testid="stLinkButton"] a:hover {{ background: #7FE0BA; border-color: {NAVY}; }}
+div[data-testid="stSelectbox"] label p {{ font-family: 'NanumSquareRound', sans-serif; font-weight: 800; color: {NAVY}; font-size: 1.05rem; }}
+
+/* ---------- 지도 색 설명 ---------- */
+.legend {{ display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; font-size: 0.88rem; color: {NAVY}; font-weight: 700; }}
+.legend i {{ display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 1.5px solid {NAVY}; }}
 
 .foot {{ color: #7A86A0; font-size: 0.8rem; margin-top: 10px; text-align: center; }}
 
@@ -207,15 +249,57 @@ if found.empty:
     st.info(f"'{word}'(이)가 들어간 대여소가 없어요. 다른 이름으로 검색해 보세요.")
     st.stop()
 
+# ---------- 대여소 하나 골라 보기 ----------
+st.markdown("#### 🐧 대여소를 골라 보세요")
+choice = st.selectbox(
+    "대여소 고르기",
+    found["대여소"].tolist(),
+    index=0,
+    label_visibility="collapsed",
+    help="검색 칸에 이름을 넣으면 목록이 줄어든다.",
+)
+row = found[found["대여소"] == choice].iloc[0]
+bikes, racks = int(row["남은 자전거"]), int(row["거치대 수"])
+status_text, status_emoji, status_class = bike_status(bikes)
+st.markdown(
+    f"""
+    <div class="pick {status_class}">
+      <div class="emoji">{status_emoji}</div>
+      <div>
+        <div class="name">{choice}</div>
+        <div class="count">자전거 <b>{bikes}</b>대 · {status_text}</div>
+        <div class="sub">거치대 {racks}개 · {fetched_at:%H:%M:%S} 기준 값이라 지금은 다를 수 있어요</div>
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+st.link_button("🧭 네이버 지도로 길찾기", naver_map_url(choice), width="stretch")
+
 # ---------- 지도 / 표 ----------
 tab_map, tab_table = st.tabs(["🗺️ 지도", "📋 표"])
 
 with tab_map:
-    st.map(found, latitude="lat", longitude="lon", size=30, color=NAVY)
+    # 남은 자전거 수에 따라 점 색을 다르게 칠한다 (카드 색과 같은 기준)
+    map_df = found[["lat", "lon", "남은 자전거"]].dropna(subset=["lat", "lon"]).copy()
+    map_df["color"] = map_df["남은 자전거"].map(
+        lambda n: "#E0566B" if n == 0 else ("#F7B52C" if n <= 3 else "#1E9E6A")
+    )
+    st.map(map_df, latitude="lat", longitude="lon", size=35, color="color")
+    st.markdown(
+        '<div class="legend">'
+        '<span><i style="background:#1E9E6A"></i>넉넉해요 (4대 이상)</span>'
+        '<span><i style="background:#F7B52C"></i>얼마 안 남았어요 (1~3대)</span>'
+        '<span><i style="background:#E0566B"></i>지금은 없어요 (0대)</span>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
 
 with tab_table:
+    table = found[["대여소", "남은 자전거", "거치대 수"]].copy()
+    table["네이버 지도"] = table["대여소"].map(naver_map_url)
     st.dataframe(
-        found[["대여소", "남은 자전거", "거치대 수"]],
+        table,
         hide_index=True,
         width="stretch",
         column_config={
@@ -227,6 +311,7 @@ with tab_table:
                 max_value=max(int(found["남은 자전거"].max()), 1),
             ),
             "거치대 수": st.column_config.NumberColumn("거치대 수", format="%d개"),
+            "네이버 지도": st.column_config.LinkColumn("네이버 지도", display_text="길찾기 🔗"),
         },
     )
 

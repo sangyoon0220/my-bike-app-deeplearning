@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from bike_api import SAMPLE_KEY, BikeApiError, fetch_stations, search, summarize
 
 # ===================== 학생이 바꿔 볼 값 =====================
-APP_TITLE = "지금 따릉이 남은 대여소 찾기"
+APP_TITLE = "따르릉야르릉"
 APP_SUBTITLE = "서울시가 공개한 실시간 값으로, 대여소마다 자전거가 몇 대 남았는지 보여 줍니다."
 APP_LIMITS = [
     "남은 자전거 수는 서울시가 공개한 실시간 값이며, 화면을 연 뒤에도 계속 바뀐다.",
@@ -71,7 +71,7 @@ header[data-testid="stHeader"] {{ background: transparent; }}
     font-size: 0.85rem; padding: 4px 12px; border-radius: 999px; margin-bottom: 10px;
 }}
 .hero h1 {{
-    font-family: 'NanumSquareRound', sans-serif; font-weight: 800; color: {NAVY}; font-size: 2.2rem; line-height: 1.3; letter-spacing: -0.5px;
+    font-family: 'NanumSquareRound', sans-serif; font-weight: 800; color: {NAVY}; font-size: 2.8rem; line-height: 1.2; letter-spacing: -0.5px;
     margin: 0 0 8px 0; padding: 0;
 }}
 .hero h1 .mint {{ color: {MINT}; }}
@@ -158,7 +158,7 @@ st.markdown(
     <div class="hero">
       <div class="text">
         <span class="tag">🚲 서울 따릉이 실시간</span>
-        <h1>지금 <span class="mint">따릉이</span><br>남은 대여소 찾기</h1>
+        <h1>따르릉<span class="mint">야르릉</span> 🔔</h1>
         <p>{APP_SUBTITLE}</p>
         <span class="time">🕒 {fetched_at:%m월 %d일 %H:%M:%S} 기준</span>
       </div>

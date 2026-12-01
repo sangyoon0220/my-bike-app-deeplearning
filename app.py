@@ -251,30 +251,43 @@ if found.empty:
 
 # ---------- 대여소 하나 골라 보기 ----------
 st.markdown("#### 🐧 대여소를 골라 보세요")
-choice = st.selectbox(
-    "대여소 고르기",
-    found["대여소"].tolist(),
-    index=0,
+pick_word = st.text_input(
+    "대여소 이름으로 찾기",
+    placeholder="🔎 대여소 이름을 넣어 보세요 (예: 망원, 홍대입구)",
     label_visibility="collapsed",
-    help="검색 칸에 이름을 넣으면 목록이 줄어든다.",
+    key="pick_word",
 )
-row = found[found["대여소"] == choice].iloc[0]
-bikes, racks = int(row["남은 자전거"]), int(row["거치대 수"])
-status_text, status_emoji, status_class = bike_status(bikes)
-st.markdown(
-    f"""
-    <div class="pick {status_class}">
-      <div class="emoji">{status_emoji}</div>
-      <div>
-        <div class="name">{choice}</div>
-        <div class="count">자전거 <b>{bikes}</b>대 · {status_text}</div>
-        <div class="sub">거치대 {racks}개 · {fetched_at:%H:%M:%S} 기준 값이라 지금은 다를 수 있어요</div>
-      </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-st.link_button("🧭 네이버 지도로 길찾기", naver_map_url(choice), width="stretch")
+pick_list = search(found, pick_word)
+
+if pick_list.empty:
+    st.info(f"'{pick_word}'(이)가 들어간 대여소가 없어요. 다른 이름으로 찾아보세요.")
+else:
+    if pick_word.strip():
+        st.caption(f"🐧 {len(pick_list):,}곳을 찾았어요. 아래에서 골라 주세요.")
+    choice = st.selectbox(
+        "대여소 고르기",
+        pick_list["대여소"].tolist(),
+        index=0,
+        label_visibility="collapsed",
+        help="목록을 연 뒤 글자를 쳐도 바로 찾아져요.",
+    )
+    row = pick_list[pick_list["대여소"] == choice].iloc[0]
+    bikes, racks = int(row["남은 자전거"]), int(row["거치대 수"])
+    status_text, status_emoji, status_class = bike_status(bikes)
+    st.markdown(
+        f"""
+        <div class="pick {status_class}">
+          <div class="emoji">{status_emoji}</div>
+          <div>
+            <div class="name">{choice}</div>
+            <div class="count">자전거 <b>{bikes}</b>대 · {status_text}</div>
+            <div class="sub">거치대 {racks}개 · {fetched_at:%H:%M:%S} 기준 값이라 지금은 다를 수 있어요</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.link_button("🧭 네이버 지도로 길찾기", naver_map_url(choice), width="stretch")
 
 # ---------- 지도 / 표 ----------
 tab_map, tab_table = st.tabs(["🗺️ 지도", "📋 표"])
